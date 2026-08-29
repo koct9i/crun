@@ -1,0 +1,68 @@
+FROM quay.io/fedora/fedora:latest AS libkrun
+
+ARG LIBKRUN_REPOSITORY=https://github.com/containers/libkrun.git
+ARG LIBKRUN_REVISION=main
+
+RUN dnf install -y \
+        cargo \
+        clang \
+        gcc \
+        git-core \
+        make \
+        nasm \
+        perl \
+        python3 \
+    && dnf clean all
+
+WORKDIR /usr/src/libkrun
+RUN git clone "$LIBKRUN_REPOSITORY" . \
+    && git checkout "$LIBKRUN_REVISION" \
+    && make -j"$(nproc)" \
+    && make PREFIX=/usr DESTDIR=/opt/libkrun install
+
+FROM libkrun AS krun-build
+
+RUN dnf install -y \
+        autoconf \
+        automake \
+        glibc-static \
+        go-md2man \
+        json-c-devel \
+        json-c-static \
+        libcap-devel \
+        libcap-static \
+        libseccomp-devel \
+        libseccomp-static \
+        libtool \
+        pkgconf-pkg-config \
+    && dnf clean all
+
+COPY . /usr/src/krun
+WORKDIR /usr/src/krun
+
+RUN cp -a /opt/libkrun/usr/include/. /usr/include/ \
+    && ./autogen.sh \
+    && ./configure \
+        --disable-systemd \
+        --enable-embedded-blake3 \
+        --prefix=/usr \
+        --with-libkrun \
+        CFLAGS="-O2 -static" \
+        LDFLAGS="-static" \
+        CRUN_LDFLAGS="-all-static" \
+    && make -j"$(nproc)" crun \
+    && strip crun \
+    && install -D -m 0755 crun /opt/krun/usr/bin/krun \
+    && ln -s krun /opt/krun/usr/bin/crun \
+    && ! ldd /opt/krun/usr/bin/krun 2>&1 | grep -q '=>'
+
+FROM quay.io/fedora/fedora-minimal:latest
+
+RUN microdnf install -y libkrun \
+    && microdnf clean all
+
+COPY --from=libkrun /opt/libkrun/usr/ /usr/
+COPY --from=krun-build /opt/krun/usr/ /usr/
+
+ENTRYPOINT ["/usr/bin/krun"]
+CMD ["--version"]
