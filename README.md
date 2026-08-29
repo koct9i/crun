@@ -175,6 +175,22 @@ $ sudo su -
 # molecule verify
 ```
 
+## Self-contained krun container image
+
+The `Dockerfile.krun` multi-stage build produces a container image with krun,
+libkrun, and all of their runtime dependencies. This provides a portable,
+self-contained release because krun loads libkrun dynamically and therefore
+cannot be distributed as a single fully static executable.
+
+```console
+$ docker build -f Dockerfile.krun -t krun .
+$ docker run --rm krun --version
+```
+
+Running workloads requires access to KVM and the privileges needed by an OCI
+runtime. Pass the appropriate devices, mounts, and privileges when running
+the image in that mode.
+
 ## Lua bindings
 
 A Lua binding is available. See [the README](lua/README.md) for more information.

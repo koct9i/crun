@@ -1,0 +1,43 @@
+FROM quay.io/fedora/fedora-minimal:latest AS build
+
+RUN microdnf install -y \
+        autoconf \
+        automake \
+        gcc \
+        git-core \
+        go-md2man \
+        json-c-devel \
+        libcap-devel \
+        libkrun-devel \
+        libseccomp-devel \
+        libtool \
+        make \
+        pkgconf-pkg-config \
+        python3 \
+        systemd-devel \
+    && microdnf clean all
+
+WORKDIR /usr/src/krun
+COPY . .
+
+RUN ./autogen.sh \
+    && ./configure \
+        --prefix=/usr \
+        --with-libkrun \
+    && make -j"$(nproc)" \
+    && make DESTDIR=/build install-strip
+
+FROM quay.io/fedora/fedora-minimal:latest
+
+RUN microdnf install -y \
+        json-c \
+        libcap \
+        libkrun \
+        libseccomp \
+        systemd-libs \
+    && microdnf clean all
+
+COPY --from=build /build/usr/ /usr/
+
+ENTRYPOINT ["/usr/bin/krun"]
+CMD ["--version"]
