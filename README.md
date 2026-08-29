@@ -177,14 +177,21 @@ $ sudo su -
 
 ## Self-contained krun container image
 
-The `Dockerfile.krun` multi-stage build produces a container image with krun,
-libkrun, and all of their runtime dependencies. This provides a portable,
-self-contained release because krun loads libkrun dynamically and therefore
-cannot be distributed as a single fully static executable.
+The `Dockerfile.krun` multi-stage build compiles libkrun from source, statically
+links the krun executable, and produces a container image with the libkrun
+shared object that krun loads at runtime. The libkrun source repository and
+revision can be selected with the `LIBKRUN_REPOSITORY` and `LIBKRUN_REVISION`
+build arguments.
 
 ```console
 $ docker build -f Dockerfile.krun -t krun .
 $ docker run --rm krun --version
+```
+
+The named `libkrun` target can also be built independently:
+
+```console
+$ docker build -f Dockerfile.krun --target libkrun -t libkrun-build .
 ```
 
 Running workloads requires access to KVM and the privileges needed by an OCI
